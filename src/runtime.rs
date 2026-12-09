@@ -227,6 +227,10 @@ fn is_permanent_status(status: serenity::StatusCode) -> bool {
 /// Commands are registered globally, so refuse them in servers outside the
 /// bot's allowlist.
 async fn check_guild_allowed(ctx: poise::Context<'_, AppState, Error>) -> Result<bool, Error> {
+    // Muted channels get no reply at all, not even the ephemeral refusal.
+    if events::is_muted(ctx.serenity_context(), ctx.guild_id(), ctx.channel_id()) {
+        return Ok(false);
+    }
     if ctx.data().bot.allows_guild(ctx.guild_id()) {
         return Ok(true);
     }
@@ -240,12 +244,13 @@ async fn check_guild_allowed(ctx: poise::Context<'_, AppState, Error>) -> Result
 }
 
 async fn handle_framework_error(error: poise::FrameworkError<'_, AppState, Error>) {
-    // check_guild_allowed already told the user. A blocked server is expected.
+    // check_guild_allowed already told the user, or stayed silent in a muted
+    // channel. A blocked server or channel is expected.
     if let poise::FrameworkError::CommandCheckFailed {
         error: None, ctx, ..
     } = &error
     {
-        tracing::debug!(guild_id = ?ctx.guild_id(), command = %ctx.command().qualified_name, "command refused outside the server allowlist");
+        tracing::debug!(guild_id = ?ctx.guild_id(), command = %ctx.command().qualified_name, "command refused outside the server allowlist or in a muted channel");
         return;
     }
     // poise's default handler prints command errors with eprintln and shows the
