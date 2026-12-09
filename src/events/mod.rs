@@ -10,6 +10,7 @@ mod thread_starter;
 
 use poise::serenity_prelude as serenity;
 
+use crate::config::is_muted_channel;
 use crate::state::{AppState, Error};
 
 pub async fn handle(
@@ -40,12 +41,15 @@ pub async fn handle(
             );
         }
         serenity::FullEvent::Message { new_message } => {
-            if data.bot.allows_guild(new_message.guild_id) {
+            if data.bot.allows_guild(new_message.guild_id)
+                && !is_muted(ctx, new_message.guild_id, new_message.channel_id)
+            {
                 handle_message(ctx, data, new_message).await;
             }
         }
         serenity::FullEvent::ThreadCreate { thread }
-            if data.bot.allows_guild(Some(thread.guild_id)) =>
+            if data.bot.allows_guild(Some(thread.guild_id))
+                && !is_muted_channel(thread.id, thread.parent_id) =>
         {
             if let Err(error) = thread_starter::handle(ctx, data, thread).await {
                 tracing::error!(error = %format_args!("{error:#}"), bot = data.bot.id, "thread starter handler failed");
@@ -55,6 +59,25 @@ pub async fn handle(
     }
 
     Ok(())
+}
+
+/// Whether the bot must not send anything in this channel. A thread follows its
+/// parent channel when the cache knows the thread.
+pub(crate) fn is_muted(
+    ctx: &serenity::Context,
+    guild_id: Option<serenity::GuildId>,
+    channel_id: serenity::ChannelId,
+) -> bool {
+    let parent_id = guild_id
+        .and_then(|guild_id| ctx.cache.guild(guild_id))
+        .and_then(|guild| {
+            guild
+                .threads
+                .iter()
+                .find(|thread| thread.id == channel_id)
+                .and_then(|thread| thread.parent_id)
+        });
+    is_muted_channel(channel_id, parent_id)
 }
 
 async fn handle_message(ctx: &serenity::Context, data: &AppState, message: &serenity::Message) {
