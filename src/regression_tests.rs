@@ -9,7 +9,7 @@ use poise::serenity_prelude as serenity;
 
 use crate::ai::{ChatMessage, ConversationSummary, TroubleshootingState, neutralize_prompt_tags};
 use crate::bots;
-use crate::config::{BotDefinition, HoneypotConfig, PasteCheck, StaticCommand};
+use crate::config::{BotDefinition, HoneypotConfig, PasteCheck, StaticCommand, is_muted_channel};
 use crate::patterns::PatternService;
 
 fn leak<T>(values: Vec<T>) -> &'static [T] {
@@ -719,5 +719,16 @@ fn guild_filter_rejects_other_bots_servers() -> Result<()> {
         ensure!(!jarvis.allows_guild(Some(*guild)));
     }
     ensure!(!steward.allows_guild(Some(serenity::GuildId::new(u64::MAX))));
+    Ok(())
+}
+
+#[test]
+fn muted_channel_and_its_threads_stay_silent() -> Result<()> {
+    let muted = serenity::ChannelId::new(1_074_289_338_927_550_544);
+    let other = serenity::ChannelId::new(1);
+    ensure!(is_muted_channel(muted, None));
+    ensure!(is_muted_channel(other, Some(muted)));
+    ensure!(!is_muted_channel(other, None));
+    ensure!(!is_muted_channel(other, Some(serenity::ChannelId::new(2))));
     Ok(())
 }

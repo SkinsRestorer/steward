@@ -213,6 +213,20 @@ const MAX_REPLY_MENTION_CHARS: usize = 24;
 const MAX_BAN_MESSAGE_DAYS: u8 = 7;
 const RESERVED_COMMAND_NAMES: &[&str] = &["help", "latest", "resolved"];
 
+/// Channels where no bot sends anything. Threads inside them are muted too.
+const MUTED_CHANNEL_IDS: &[serenity::ChannelId] =
+    &[serenity::ChannelId::new(1_074_289_338_927_550_544)];
+
+/// Whether bots must stay silent in a channel, or in a thread whose parent is
+/// `parent_id`.
+pub fn is_muted_channel(
+    channel_id: serenity::ChannelId,
+    parent_id: Option<serenity::ChannelId>,
+) -> bool {
+    MUTED_CHANNEL_IDS.contains(&channel_id)
+        || parent_id.is_some_and(|parent_id| MUTED_CHANNEL_IDS.contains(&parent_id))
+}
+
 impl BotDefinition {
     /// Whether the bot may act in this server. Direct messages have no server.
     pub fn allows_guild(&self, guild_id: Option<serenity::GuildId>) -> bool {
