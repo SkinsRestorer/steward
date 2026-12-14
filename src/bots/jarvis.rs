@@ -215,8 +215,10 @@ const TEXT_CHECKS: &[TextCheck] = &[
         ],
         link: Some("https://soulfiremc.com/docs/troubleshooting/cannot-connect-or-times-out"),
     },
+    // Covers the 2.10.5 message ("...online-mode authentication, but account
+    // auth type ...") and the current one ("...online authentication for ...").
     TextCheck {
-        needle: "Server requested Java online authentication for",
+        needle: "Server requested Java online",
         title: AUTH_TYPE_TITLE,
         content: AUTH_TYPE_CONTENT,
         tips: AUTH_TYPE_TIPS,

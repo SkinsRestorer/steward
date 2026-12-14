@@ -158,6 +158,10 @@ pub enum ReplyTrigger {
     /// The message, lowercased and reduced to ASCII letters, digits, and `_`,
     /// contains this text.
     NormalizedContains(&'static str),
+    /// One word of the message, split on everything except ASCII letters and
+    /// digits, equals this text, ignoring case. Unlike `NormalizedContains`,
+    /// `tlauncher` does not match `ATLauncher`.
+    Word(&'static str),
     /// The message starts with this server command, case-insensitively, and
     /// has exactly one argument. People sometimes type server commands in
     /// Discord by mistake.
@@ -486,6 +490,14 @@ impl BotDefinition {
                                 || character == '_'
                         }),
                     "reply trigger `{needle}` must be lowercase ASCII letters, digits, or `_`"
+                ),
+                // Matching splits the message on everything else, so other text never matches.
+                ReplyTrigger::Word(word) => ensure!(
+                    !word.is_empty()
+                        && word
+                            .chars()
+                            .all(|character| character.is_ascii_alphanumeric()),
+                    "word trigger `{word}` must be ASCII letters or digits"
                 ),
                 // Matching splits the message on spaces, so the command is one word.
                 ReplyTrigger::ServerCommand(command) => ensure!(

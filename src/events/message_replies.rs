@@ -63,6 +63,9 @@ fn matches(trigger: ReplyTrigger, content: &str) -> bool {
             .filter(|character| character.is_ascii_alphanumeric() || *character == '_')
             .collect::<String>()
             .contains(needle),
+        ReplyTrigger::Word(word) => content
+            .split(|character: char| !character.is_ascii_alphanumeric())
+            .any(|candidate| candidate.eq_ignore_ascii_case(word)),
         ReplyTrigger::ServerCommand(command) => {
             let mut words = content.split(' ');
             words
@@ -138,6 +141,16 @@ mod tests {
         let trigger = ReplyTrigger::NormalizedContains("skinrestorer");
         ensure!(matches(trigger, "Is Skin-Restorer broken?"));
         ensure!(!matches(trigger, "SkinsRestorer works"));
+        Ok(())
+    }
+
+    #[test]
+    fn matches_whole_words_only() -> Result<()> {
+        let trigger = ReplyTrigger::Word("tlauncher");
+        ensure!(matches(trigger, "Skins are gone on TLauncher."));
+        ensure!(matches(trigger, "(tlauncher)"));
+        ensure!(!matches(trigger, "I use ATLauncher"));
+        ensure!(!matches(trigger, "tlaunchers"));
         Ok(())
     }
 

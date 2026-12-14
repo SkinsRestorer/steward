@@ -157,7 +157,7 @@ fn build_dump_embed(
     };
     if dump.plugin.proxy_mode == Some(true) {
         description.push_str(
-            "\n-# Proxy mode is on. If you do not run your own BungeeCord or Velocity proxy, for example on Minehut or Minefort, set `server.proxyMode.detection: DISABLED`.",
+            "\n-# Proxy mode is on. If you do not run your own BungeeCord or Velocity proxy, for example on Minehut or Minefort, set `server.proxyMode.detection: DISABLED` and restart the server.",
         );
     }
     let conflicts = command_conflicts(&dump.platform.plugins);

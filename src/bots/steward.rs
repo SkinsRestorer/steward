@@ -497,7 +497,7 @@ const MESSAGE_REPLIES: &[MessageReply] = &[
         thumbnail_url: Some("https://skinsrestorer.net/logo.png"),
     },
     MessageReply {
-        trigger: ReplyTrigger::NormalizedContains("tlauncher"),
+        trigger: ReplyTrigger::Word("tlauncher"),
         title: "TLauncher replaces skins",
         description: "TLauncher's own skin system overrides SkinsRestorer skins, and SkinsRestorer cannot detect it. Disable the TLauncher skin system or use a supported launcher. Read <https://skinsrestorer.net/docs/troubleshooting/launcher-issues>.",
         thumbnail_url: None,
