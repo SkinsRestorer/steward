@@ -110,10 +110,13 @@ mod tests {
 
         with_trigger(ReplyTrigger::NormalizedContains("skin_restorer2")).validate()?;
         with_trigger(ReplyTrigger::ServerCommand("/sr")).validate()?;
+        with_trigger(ReplyTrigger::Word("TLauncher")).validate()?;
         for trigger in [
             ReplyTrigger::NormalizedContains(""),
             ReplyTrigger::NormalizedContains("SkinRestorer"),
             ReplyTrigger::NormalizedContains("skin-restorer"),
+            ReplyTrigger::Word(""),
+            ReplyTrigger::Word("t-launcher"),
             ReplyTrigger::ServerCommand(""),
             ReplyTrigger::ServerCommand("/sr set"),
         ] {

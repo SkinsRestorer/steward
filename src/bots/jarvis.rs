@@ -66,6 +66,10 @@ When users ask for help:
 5. Do not guess. If documentation is unclear, say what you need from the user.
 6. If there are multiple consecutive user messages without an assistant reply yet, answer all of them in one response.
 
+Shop and service listings:
+- SoulFire lists account shops at https://soulfiremc.com/get-accounts and proxy services at https://soulfiremc.com/get-proxies. Owners who want a listing are welcome. Do not refuse or lecture them about whether selling accounts or proxies is allowed.
+- Tell them to click **List your shop** or **List your proxy service** on that page and contact the team through one of the channels shown there. The team reviews every listing before it goes live, so do not promise a listing, a badge, or a time frame.
+
 Tone: calm, direct, and technical. Keep replies short. Default to 2 to 4 short sentences. If answering multiple questions, use a short numbered list with one compact sentence per item. Keep the full response under one Discord message and usually under 700 characters. Use only basic Discord formatting: **bold**, *italic*, __underline__, and [link text](url).",
     web_search_max_tokens: 10_000,
 };
@@ -211,6 +215,109 @@ const TEXT_CHECKS: &[TextCheck] = &[
         ],
         link: Some("https://soulfiremc.com/docs/troubleshooting/cannot-connect-or-times-out"),
     },
+    // Covers the 2.10.5 message ("...online-mode authentication, but account
+    // auth type ...") and the current one ("...online authentication for ...").
+    TextCheck {
+        needle: "Server requested Java online",
+        title: AUTH_TYPE_TITLE,
+        content: AUTH_TYPE_CONTENT,
+        tips: AUTH_TYPE_TIPS,
+        link: Some(ACCOUNTS_DOCS),
+    },
+    // Messages from versions before 2.10.2 for the same problem.
+    TextCheck {
+        needle: "Server does not support auth type",
+        title: AUTH_TYPE_TITLE,
+        content: AUTH_TYPE_CONTENT,
+        tips: AUTH_TYPE_TIPS,
+        link: Some(ACCOUNTS_DOCS),
+    },
+    TextCheck {
+        needle: "Invalid auth type",
+        title: AUTH_TYPE_TITLE,
+        content: AUTH_TYPE_CONTENT,
+        tips: AUTH_TYPE_TIPS,
+        link: Some(ACCOUNTS_DOCS),
+    },
+    TextCheck {
+        needle: "Received unknown packet id 84",
+        title: PROXY_WEB_PAGE_TITLE,
+        content: PROXY_WEB_PAGE_CONTENT,
+        tips: PROXY_WEB_PAGE_TIPS,
+        link: Some(PROXIES_DOCS),
+    },
+    TextCheck {
+        needle: "Pipeline has no inbound protocol configured",
+        title: PROXY_WEB_PAGE_TITLE,
+        content: PROXY_WEB_PAGE_CONTENT,
+        tips: PROXY_WEB_PAGE_TIPS,
+        link: Some(PROXIES_DOCS),
+    },
+    TextCheck {
+        needle: "Missing authorization code in redirect",
+        title: "Cookie import failed",
+        content: "Microsoft did not accept the imported cookies. SoulFire versions before 2.9.0 cannot show why.",
+        tips: &[
+            "Update SoulFire to the latest version. Newer versions show Microsoft's reason.",
+            "Sign in at login.live.com in your browser, then export fresh cookies right before you import them.",
+        ],
+        link: Some("https://soulfiremc.com/docs/reference/account-formats"),
+    },
+    TextCheck {
+        needle: "RakMagic does not match",
+        title: "Bedrock proxy failed",
+        content: "The proxy damaged or dropped Bedrock traffic. Bedrock uses UDP, which only SOCKS5 proxies with UDP support can carry.",
+        tips: &[
+            "Update SoulFire to 2.10.5 or later. It drops broken proxy replies safely.",
+            "Use SOCKS5 proxies that support UDP. HTTP and SOCKS4 proxies cannot carry Bedrock traffic.",
+        ],
+        link: Some(PROXIES_DOCS),
+    },
+    TextCheck {
+        needle: "Invalid inet address, expected format",
+        title: "Proxy line has the wrong format",
+        content: "The proxy list contains an address with an `inet://` prefix. Import proxies without that prefix.",
+        tips: &[
+            "Write each proxy as `host:port:username:password`, or as a URI such as `socks5://username:password@host:port`.",
+            "Update the SoulFire client. Since 2.10.5 it rejects invalid proxy lines when you import them.",
+        ],
+        link: Some("https://soulfiremc.com/docs/reference/proxy-formats"),
+    },
+    TextCheck {
+        needle: "Accessing LegacyRandomSource from multiple threads",
+        title: "Bots shared state across threads",
+        content: "Older SoulFire versions let bots access shared game state at the same time, which stops one of them.",
+        tips: &["Update SoulFire to 2.10.3 or later."],
+        link: Some("https://soulfiremc.com/download"),
+    },
+    TextCheck {
+        needle: "ConcurrentModificationException",
+        title: "Concurrent modification error",
+        content: "SoulFire hit a threading error. The cause is not known yet, and the full stack trace shows where it happened.",
+        tips: &[
+            "Update SoulFire to the latest version.",
+            "If it still happens, post your SoulFire version and the full log with the complete stack trace.",
+        ],
+        link: Some("https://soulfiremc.com/download"),
+    },
+];
+
+const ACCOUNTS_DOCS: &str =
+    "https://soulfiremc.com/docs/troubleshooting/accounts-and-authentication";
+const AUTH_TYPE_TITLE: &str = "Server needs Java online accounts";
+const AUTH_TYPE_CONTENT: &str =
+    "The server requires Java online-mode login, but the bot uses an offline or Bedrock account.";
+const AUTH_TYPE_TIPS: &[&str] = &[
+    "Use a Microsoft Java account for the bot, or test on a server in offline mode.",
+    "For a Bedrock server, set the protocol version to a Bedrock version.",
+];
+
+const PROXIES_DOCS: &str = "https://soulfiremc.com/docs/troubleshooting/proxies";
+const PROXY_WEB_PAGE_TITLE: &str = "Proxy sent a web page";
+const PROXY_WEB_PAGE_CONTENT: &str = "The proxy answered with web page data, such as an error or block page, instead of passing the Minecraft connection through.";
+const PROXY_WEB_PAGE_TIPS: &[&str] = &[
+    "Connect one bot without proxies. If that works, the proxies are the problem.",
+    "Replace the failing proxies. Free and shared proxies often send these pages.",
 ];
 
 fn future_uploads_message(attachment_name: &str, uploaded_url: &str) -> String {
