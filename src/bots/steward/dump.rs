@@ -7,11 +7,14 @@ use std::{borrow::Cow, sync::LazyLock};
 use poise::serenity_prelude as serenity;
 use regex::Regex;
 use semver::{Prerelease, Version};
-use serde::{Deserialize, de::IgnoredAny};
+use serde::Deserialize;
 
 use crate::releases::LatestRelease;
 
 const MAX_DUMP_FIELD_CHARS: usize = 100;
+/// Plugins that support threads showed taking over or blocking the
+/// `SkinsRestorer` commands.
+const COMMAND_CONFLICT_PLUGINS: &[&str] = &["CMI", "CommandWhitelist", "Sunlight"];
 
 /// Returns embeds that summarize a plugin dump, or `None` when the text
 /// is not a dump.
@@ -80,7 +83,14 @@ struct PlatformInfo<'a> {
     platform_name: Cow<'a, str>,
     #[serde(borrow)]
     platform_version: Cow<'a, str>,
-    plugins: Vec<IgnoredAny>,
+    #[serde(borrow)]
+    plugins: Vec<InstalledPlugin<'a>>,
+}
+
+#[derive(Deserialize)]
+struct InstalledPlugin<'a> {
+    #[serde(borrow, default)]
+    name: Option<Cow<'a, str>>,
 }
 
 #[derive(Deserialize)]
@@ -145,6 +155,19 @@ fn build_dump_embed(
     } else {
         problems.join("\n")
     };
+    if dump.plugin.proxy_mode == Some(true) {
+        description.push_str(
+            "\n-# Proxy mode is on. If you do not run your own BungeeCord or Velocity proxy, for example on Minehut or Minefort, set `server.proxyMode.detection: DISABLED`.",
+        );
+    }
+    let conflicts = command_conflicts(&dump.platform.plugins);
+    if !conflicts.is_empty() {
+        description.push_str("\n-# ");
+        description.push_str(&conflicts.join(", "));
+        description.push_str(
+            " can take over or block SkinsRestorer commands. If `/skin` does something else, try `/skinsrestorer:skin`.",
+        );
+    }
     if dump.user.name == "?"
         || dump.user.dir == "/home/container"
         || dump.user.home == "/home/container"
@@ -201,6 +224,23 @@ fn build_dump_embed(
             yes_no(dump.plugin.config_data.dev.debug),
             true,
         )
+}
+
+/// Returns the installed plugins from [`COMMAND_CONFLICT_PLUGINS`], in that
+/// list's order.
+fn command_conflicts(plugins: &[InstalledPlugin<'_>]) -> Vec<&'static str> {
+    COMMAND_CONFLICT_PLUGINS
+        .iter()
+        .copied()
+        .filter(|conflict| {
+            plugins.iter().any(|plugin| {
+                plugin
+                    .name
+                    .as_deref()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(conflict))
+            })
+        })
+        .collect()
 }
 
 /// Shortens a user-controlled dump value and removes backticks so it fits in an
@@ -343,6 +383,31 @@ mod tests {
             outdated < hybrid && hybrid < docker,
             "unexpected order: {text}"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn notes_proxy_mode_only_when_on() -> Result<()> {
+        let standalone = dump("15.2.0", "/srv", false);
+        ensure!(!description(&standalone, "15.2.0")?.contains("Proxy mode is on"));
+        let proxied = standalone.replace(r#""proxyMode":false"#, r#""proxyMode":true"#);
+        let text = description(&proxied, "15.2.0")?;
+        ensure!(text.starts_with("No known problems found."), "{text}");
+        ensure!(text.contains("Proxy mode is on"), "{text}");
+        Ok(())
+    }
+
+    #[test]
+    fn notes_plugins_that_take_over_commands() -> Result<()> {
+        let plain = dump("15.2.0", "/srv", false);
+        ensure!(!description(&plain, "15.2.0")?.contains("can take over"));
+        let with_conflicts = plain.replace(
+            r#"[{"name":"A"}]"#,
+            r#"[{"name":"sunlight"},{"name":"A"},{"name":"CMI"},{"version":"1"}]"#,
+        );
+        ensure!(with_conflicts != plain, "test dump did not change");
+        let text = description(&with_conflicts, "15.2.0")?;
+        ensure!(text.contains("-# CMI, Sunlight can take over"), "{text}");
         Ok(())
     }
 

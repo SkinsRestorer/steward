@@ -428,6 +428,53 @@ const TEXT_CHECKS: &[TextCheck] = &[
         ],
         link: None,
     },
+    TextCheck {
+        needle: "This plugin is running in PROXY mode!",
+        title: "SkinsRestorer runs in proxy mode",
+        content: "This server runs SkinsRestorer in proxy mode. In proxy mode, the server only offers `/sr status` and `/sr dump`, and the proxy handles `/skin`. This is correct only if you run your own BungeeCord or Velocity proxy with SkinsRestorer installed.",
+        tips: &[
+            "Hosts such as Minehut and Minefort run their own proxy, which turns proxy mode on by mistake. If you do not run your own proxy, set `server.proxyMode.detection: DISABLED` in `config.yml` and restart.",
+            "If you run your own proxy, install SkinsRestorer on the proxy too.",
+        ],
+        link: Some("https://skinsrestorer.net/docs/troubleshooting/proxy-mode"),
+    },
+    TextCheck {
+        needle: "does likely not have SkinsRestorer installed",
+        title: "Backend server without SkinsRestorer",
+        content: "The proxy got no answer from SkinsRestorer on a backend server. Skins need SkinsRestorer on the proxy and on every backend server.",
+        tips: &[
+            "Install the same SkinsRestorer version on every backend server named in the warning, then restart it.",
+        ],
+        link: Some("https://skinsrestorer.net/docs/reference/network"),
+    },
+    TextCheck {
+        needle: "running a different version of SkinsRestorer",
+        title: "SkinsRestorer versions do not match",
+        content: "The proxy and a backend server run different SkinsRestorer versions.",
+        tips: &[
+            "Update SkinsRestorer to the latest version on the proxy and on every backend server.",
+        ],
+        link: Some("https://skinsrestorer.net/docs/reference/network"),
+    },
+    TextCheck {
+        needle: "Expected whitespace to end one argument",
+        title: "Put the URL in quotation marks",
+        content: "The Fabric and NeoForge versions of SkinsRestorer read a URL without quotation marks as several arguments.",
+        tips: &[
+            "Put the URL in quotation marks, for example `/skin url \"https://example.com/skin.png\"`.",
+        ],
+        link: Some("https://skinsrestorer.net/docs/reference/commands-permissions"),
+    },
+    TextCheck {
+        needle: "Failed to get UUID for player",
+        title: "Skin lookup failed",
+        content: "SkinsRestorer could not reach the skin services to look up the player.",
+        tips: &[
+            "Run `/sr status` to see which services are reachable.",
+            "If no service is reachable, check that the server can make outgoing HTTPS connections. If only some fail, the services may be down for a short time. Try again later.",
+        ],
+        link: Some("https://skinsrestorer.net/docs/troubleshooting/firewall"),
+    },
 ];
 
 fn future_uploads_message(attachment_name: &str, uploaded_url: &str) -> String {
@@ -448,6 +495,12 @@ const MESSAGE_REPLIES: &[MessageReply] = &[
         title: "The name is SkinsRestorer",
         description: "Remember that SkinsRestorer restores many **skins**, so `Skins` is plural.",
         thumbnail_url: Some("https://skinsrestorer.net/logo.png"),
+    },
+    MessageReply {
+        trigger: ReplyTrigger::NormalizedContains("tlauncher"),
+        title: "TLauncher replaces skins",
+        description: "TLauncher's own skin system overrides SkinsRestorer skins, and SkinsRestorer cannot detect it. Disable the TLauncher skin system or use a supported launcher. Read <https://skinsrestorer.net/docs/troubleshooting/launcher-issues>.",
+        thumbnail_url: None,
     },
     MessageReply {
         trigger: ReplyTrigger::ServerCommand("/sr"),
