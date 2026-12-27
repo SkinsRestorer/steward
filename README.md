@@ -111,10 +111,12 @@ model directory is needed.
 
 ## Validate changes
 
+Install the [cargo-deny version used in CI](.github/workflows/build.yml).
+
 ```bash
 cargo fmt --all --check
 cargo clippy --all-targets --all-features -- -D warnings
-cargo deny --locked check # Requires cargo-deny 0.20.2
+cargo deny --locked check
 cargo test --all-targets
 cargo build --release --locked
 ```
