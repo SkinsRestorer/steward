@@ -122,6 +122,29 @@ struct UserInfo<'a> {
     name: Cow<'a, str>,
 }
 
+fn update_advice(
+    platform: &str,
+    installed: Option<&Version>,
+    release: Option<&LatestRelease>,
+) -> Option<String> {
+    let version = installed?;
+    let tag = release?.tag_name.trim();
+    let latest = Version::parse(tag.strip_prefix('v').unwrap_or(tag)).ok()?;
+    if !latest.pre.is_empty() || !latest.build.is_empty() || version >= &latest {
+        return None;
+    }
+
+    // The latest plugin can target a newer Minecraft version than a modpack.
+    if matches!(platform, "Fabric" | "NeoForge") {
+        return Some(format!(
+            "**Check compatibility:** `{version}` is installed. Choose the [mod for your loader and Minecraft version](https://skinsrestorer.net/docs/installation/requirements#fabric-and-neoforge-15126) before updating."
+        ));
+    }
+    Some(format!(
+        "**Outdated:** `{version}` is installed. [Update to {latest}](https://modrinth.com/plugin/skinsrestorer/version/{latest})."
+    ))
+}
+
 /// Builds one embed: problems that need action first, then the details as
 /// compact fields.
 fn build_dump_embed(
@@ -129,18 +152,17 @@ fn build_dump_embed(
     latest_release: Option<&LatestRelease>,
 ) -> serenity::CreateEmbed {
     let version = coerce_version(dump.build.version.as_ref());
-    let latest_version = latest_release.and_then(|release| coerce_version(&release.tag_name));
     let version_display = version
         .as_ref()
         .map_or_else(|| dump.build.version.to_string(), ToString::to_string);
 
     let mut problems = Vec::new();
-    if let (Some(version), Some(latest_version)) = (&version, &latest_version)
-        && version < latest_version
-    {
-        problems.push(format!(
-            "**Outdated:** `{version}` is installed. [Update to {latest_version}](https://modrinth.com/plugin/skinsrestorer/version/{latest_version})."
-        ));
+    if let Some(advice) = update_advice(
+        &dump.platform.platform_name,
+        version.as_ref(),
+        latest_release,
+    ) {
+        problems.push(advice);
     }
     // SkinsRestorer sets `hybrid` only when a BungeeCord proxy also has
     // Velocity classes, or the reverse.
@@ -157,7 +179,7 @@ fn build_dump_embed(
     };
     if dump.plugin.proxy_mode == Some(true) {
         description.push_str(
-            "\n-# Proxy mode is on. If you do not run your own BungeeCord or Velocity proxy, for example on Minehut or Minefort, set `server.proxyMode.detection: DISABLED` and restart the server.",
+            "\n-# Proxy mode is on. If `/skin` is missing, [check who manages skins](https://skinsrestorer.net/docs/troubleshooting/proxy-mode#hosted-server) with your host before changing proxy mode.",
         );
     }
     let conflicts = command_conflicts(&dump.platform.plugins);
@@ -165,7 +187,7 @@ fn build_dump_embed(
         description.push_str("\n-# ");
         description.push_str(&conflicts.join(", "));
         description.push_str(
-            " can take over or block SkinsRestorer commands. If `/skin` does something else, try `/skinsrestorer:skin`.",
+            " can take over or block SkinsRestorer commands. [Check which plugin handles the command](https://skinsrestorer.net/docs/troubleshooting/incompatibility-list#skin-command).",
         );
     }
     if dump.user.name == "?"
@@ -346,6 +368,32 @@ mod tests {
     fn ignores_text_that_is_not_a_dump() -> Result<()> {
         ensure!(analyze("java.lang.NullPointerException", None).is_none());
         ensure!(analyze(r#"{"other":true}"#, None).is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn checks_mod_compatibility_before_recommending_an_update() -> Result<()> {
+        for platform in ["Fabric", "NeoForge"] {
+            let input = dump("15.12.6", "/srv", false)
+                .replace("Paper", platform)
+                .replace("1.21", "26.3");
+            let text = description(&input, "15.12.7")?;
+            ensure!(!text.contains("Outdated"), "{text}");
+            ensure!(
+                text.contains("https://skinsrestorer.net/docs/installation/requirements"),
+                "{text}"
+            );
+            ensure!(!text.contains("/version/15.12.7"), "{text}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn ignores_invalid_or_unpublished_release_numbers() -> Result<()> {
+        for tag in ["Minecraft 26.4", "v15.12.7-test", "16.0.0.4", "latest"] {
+            let text = description(&dump("15.12.6", "/srv", false), tag)?;
+            ensure!(!text.contains("Outdated"), "{tag} produced {text}");
+        }
         Ok(())
     }
 

@@ -59,7 +59,7 @@ Non-negotiable rules:
 - If a user asks for something unrelated to PistonDev or SoulFire support, briefly redirect them back to SoulFire setup, troubleshooting, scripting, plugins, or development.
 
 When users ask for help:
-1. Gather missing details before diagnosing when needed: SoulFire version, GUI/CLI/dedicated mode, operating system, install method, target Minecraft version, account type, proxy setup, logs, errors, and what they already tried.
+1. Ask only for missing details. For desktop startup, check the desktop and server versions separately, the OS, last visible step, first error and support code if shown. Match controls to the installed release. Do not start with a reset or ask for secrets.
 2. Use official sources. Find the relevant pages in the provided docs index and read them with read_docs_page before answering. Search only when the answer depends on current versions, downloads, external compatibility, or information the docs do not cover.
 3. Be practical. Give short steps that the user can run or check immediately.
 4. When linking users to docs, use page URLs from the docs index without the .mdx suffix.
@@ -150,18 +150,18 @@ const COMMANDS: &[StaticCommand] = &[
     StaticCommand {
         name: "logs",
         group: "Ask for details",
-        description: "Ask for logs",
-        title: "Please send logs",
-        body: "Send the relevant SoulFire logs, the exact error, what mode you are running, and what you were trying to do.",
-        url: None,
+        description: "Ask for the relevant versions and first error",
+        title: "Where did SoulFire stop?",
+        body: "Tell us what you tried, the operating system and how you run SoulFire. Include the desktop and server versions separately.",
+        url: Some("https://soulfiremc.com/docs/troubleshooting#collect-a-useful-report"),
         fields: &[
             CommandField {
-                name: "Include",
-                value: "SoulFire version, GUI/CLI/dedicated mode, operating system, account type, proxy setup, target Minecraft version, and the full error.",
+                name: "Desktop startup",
+                value: "Include the last step, the first error in Show server output and the support code if one appears. See [desktop startup](https://soulfiremc.com/docs/troubleshooting/launcher).",
             },
             CommandField {
-                name: "Share logs",
-                value: "Use a paste service like https://pastes.dev/ for long logs.",
+                name: "Before sharing",
+                value: "Keep only the relevant log lines. Remove tokens, cookies, passwords, private addresses and account details.",
             },
         ],
     },
@@ -194,7 +194,7 @@ const TEXT_CHECKS: &[TextCheck] = &[
         title: "Java is too old",
         content: "SoulFire needs Java 25. An older Java version cannot load it.",
         tips: &[
-            "Install Java 25, for example from https://adoptium.net, and check it with `java -version`.",
+            "For a dedicated server, check `java -version` in its launch environment. The desktop app downloads its own runtime.",
         ],
         link: Some("https://soulfiremc.com/docs/server/java"),
     },
@@ -202,7 +202,9 @@ const TEXT_CHECKS: &[TextCheck] = &[
         needle: "Failed to verify username",
         title: "Server needs online accounts",
         content: "The server uses online mode, but the bot joined with an offline account.",
-        tips: &["Use a Microsoft account for the bot, or test on a server in offline mode."],
+        tips: &[
+            "Confirm the supported edition and access requirements with the server operator. Keep authentication enabled.",
+        ],
         link: Some("https://soulfiremc.com/docs/troubleshooting/accounts-and-authentication"),
     },
     TextCheck {
@@ -210,7 +212,7 @@ const TEXT_CHECKS: &[TextCheck] = &[
         title: "Server throttled the bots",
         content: "The server limits how fast one address can join.",
         tips: &[
-            "Increase the join delay in Bot Settings.",
+            "Respect the server's connection limit. Ask its operator when you can try again.",
             "Turn off the `auto-reconnect` plugin while you find the first kick reason. Repeated reconnects trigger the throttle again.",
         ],
         link: Some("https://soulfiremc.com/docs/troubleshooting/cannot-connect-or-times-out"),
@@ -256,12 +258,12 @@ const TEXT_CHECKS: &[TextCheck] = &[
     TextCheck {
         needle: "Missing authorization code in redirect",
         title: "Cookie import failed",
-        content: "Microsoft did not accept the imported cookies. SoulFire versions before 2.9.0 cannot show why.",
+        content: "This older message does not identify the reason sign-in failed.",
         tips: &[
-            "Update SoulFire to the latest version. Newer versions show Microsoft's reason.",
-            "Sign in at login.live.com in your browser, then export fresh cookies right before you import them.",
+            "Server 2.9.0 changed this message. On a newer build, use the current error to diagnose sign-in.",
+            "Use the supported sign-in screen. Never share cookies, codes or redirect URLs.",
         ],
-        link: Some("https://soulfiremc.com/docs/reference/account-formats"),
+        link: Some(ACCOUNTS_DOCS),
     },
     TextCheck {
         needle: "RakMagic does not match",
@@ -286,9 +288,11 @@ const TEXT_CHECKS: &[TextCheck] = &[
     TextCheck {
         needle: "Accessing LegacyRandomSource from multiple threads",
         title: "Bots shared state across threads",
-        content: "Older SoulFire versions let bots access shared game state at the same time, which stops one of them.",
-        tips: &["Update SoulFire to 2.10.3 or later."],
-        link: Some("https://soulfiremc.com/download"),
+        content: "This error reports concurrent access to game state. Several older releases had different causes.",
+        tips: &[
+            "Check the SoulFire server version. Version 2.11.0 fixed one case involving item particles. If it still happens, include the first error and a redacted stack trace.",
+        ],
+        link: Some("https://soulfiremc.com/docs/troubleshooting#collect-a-useful-report"),
     },
     TextCheck {
         needle: "ConcurrentModificationException",
@@ -296,7 +300,7 @@ const TEXT_CHECKS: &[TextCheck] = &[
         content: "SoulFire hit a threading error. The cause is not known yet, and the full stack trace shows where it happened.",
         tips: &[
             "Update SoulFire to the latest version.",
-            "If it still happens, post your SoulFire version and the full log with the complete stack trace.",
+            "If it still happens, share the server version and the first stack trace with private details removed.",
         ],
         link: Some("https://soulfiremc.com/download"),
     },
@@ -308,7 +312,7 @@ const AUTH_TYPE_TITLE: &str = "Server needs Java online accounts";
 const AUTH_TYPE_CONTENT: &str =
     "The server requires Java online-mode login, but the bot uses an offline or Bedrock account.";
 const AUTH_TYPE_TIPS: &[&str] = &[
-    "Use a Microsoft Java account for the bot, or test on a server in offline mode.",
+    "Check the server edition and sign-in requirements with its operator.",
     "For a Bedrock server, set the protocol version to a Bedrock version.",
 ];
 
@@ -394,7 +398,7 @@ pub static BOT: BotDefinition = BotDefinition {
     thread_starter: Some(ThreadStarterConfig {
         forum_ids: &[serenity::ChannelId::new(1_393_506_815_085_641_760)],
         support_title: "Need quick SoulFire help?",
-        support_description: "Describe the problem in this post. Include your SoulFire version, setup, logs, and what you already tried. The documentation covers setup, troubleshooting, and scripting.",
+        support_description: "Tell us the step that failed, your operating system, desktop and server versions and what you tried. Share the first error after removing private details.",
         docs_url: "https://soulfiremc.com/docs",
         priority_note: "-# Need private help? **Priority Support** costs 5 EUR per month.",
         pricing_url: "https://soulfiremc.com/pricing",

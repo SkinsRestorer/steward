@@ -66,6 +66,38 @@ pub struct TextCheck {
     pub link: Option<&'static str>,
 }
 
+impl TextCheck {
+    /// Include the labels and code fence in the same limits as the rendered reply.
+    pub fn fields(&self) -> impl Iterator<Item = (String, String)> {
+        let cause = ("Caused By".to_owned(), format!("```{}```", self.needle));
+        let tips = self.tips.iter().enumerate().map(|(index, tip)| {
+            (
+                format!("Tip #{}", index.saturating_add(1)),
+                (*tip).to_owned(),
+            )
+        });
+        let more = self
+            .link
+            .map(|url| ("Read More".to_owned(), url.to_owned()));
+        std::iter::once(cause).chain(tips).chain(more)
+    }
+
+    fn embed_length(&self) -> usize {
+        let length = char_count(self.title).saturating_add(char_count(self.content));
+        self.fields().fold(length, |total, (name, value)| {
+            total
+                .saturating_add(char_count(&name))
+                .saturating_add(char_count(&value))
+        })
+    }
+
+    pub fn footer_limit(&self) -> usize {
+        MAX_EMBED_TOTAL_CHARS
+            .saturating_sub(self.embed_length())
+            .min(MAX_EMBED_FOOTER_CHARS)
+    }
+}
+
 /// Returns a summary embed for a product's debug dump, or `None` when the text is
 /// not such a dump.
 pub type DumpAnalyzer = fn(&str, Option<&LatestRelease>) -> Option<serenity::CreateEmbed>;
@@ -210,6 +242,7 @@ const MAX_EMBED_FIELD_NAME_CHARS: usize = 256;
 const MAX_EMBED_FIELD_VALUE_CHARS: usize = 1_024;
 /// Discord also caps the combined text of an embed's title, description, and fields.
 const MAX_EMBED_TOTAL_CHARS: usize = 6_000;
+const MAX_EMBED_FOOTER_CHARS: usize = 2_048;
 const MAX_SELECT_OPTIONS: usize = 25;
 const MAX_MESSAGE_CHARS: usize = 2_000;
 /// Chatbot replies start with `<@user_id> `, and a user ID has up to 20 digits.
@@ -435,36 +468,36 @@ impl BotDefinition {
                 MAX_EMBED_DESCRIPTION_CHARS,
             )?;
         }
+        let mut needles = HashSet::new();
         for check in self.checks.text_checks {
+            ensure!(
+                !check.needle.trim().is_empty(),
+                "a text check needs a nonblank pattern"
+            );
+            ensure!(
+                needles.insert(check.needle),
+                "duplicate text check pattern `{}`",
+                check.needle
+            );
             check_length("text check title", check.title, MAX_EMBED_TITLE_CHARS)?;
             check_length(
                 "text check content",
                 check.content,
                 MAX_EMBED_DESCRIPTION_CHARS,
             )?;
-            // The reply has a "Caused By" field, one field per tip, and an
-            // optional "Read More" field.
-            let fields = check
-                .tips
-                .len()
-                .saturating_add(1)
-                .saturating_add(usize::from(check.link.is_some()));
             ensure!(
-                fields <= MAX_EMBED_FIELDS,
+                check.fields().count() <= MAX_EMBED_FIELDS,
                 "the `{}` text check has too many tips",
                 check.needle
             );
-            check_length(
-                "text check needle",
-                &format!("```{}```", check.needle),
-                MAX_EMBED_FIELD_VALUE_CHARS,
-            )?;
-            for tip in check.tips {
-                check_length("text check tip", tip, MAX_EMBED_FIELD_VALUE_CHARS)?;
+            for (name, value) in check.fields() {
+                check_length(&name, &value, MAX_EMBED_FIELD_VALUE_CHARS)?;
             }
-            if let Some(link) = check.link {
-                check_length("text check link", link, MAX_EMBED_FIELD_VALUE_CHARS)?;
-            }
+            ensure!(
+                check.embed_length() <= MAX_EMBED_TOTAL_CHARS,
+                "the `{}` text check exceeds Discord's limit of {MAX_EMBED_TOTAL_CHARS} characters",
+                check.needle
+            );
         }
         for reply in self.message_replies {
             check_length("reply title", reply.title, MAX_EMBED_TITLE_CHARS)?;

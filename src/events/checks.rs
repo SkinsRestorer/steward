@@ -6,7 +6,12 @@ use anyhow::{Context as _, Result};
 use poise::serenity_prelude as serenity;
 use unicode_normalization::{UnicodeNormalization as _, char::is_combining_mark};
 
-use crate::{config::DumpAnalyzer, download, releases::LatestRelease, state::AppState};
+use crate::{
+    config::{DumpAnalyzer, TextCheck},
+    download,
+    releases::LatestRelease,
+    state::AppState,
+};
 
 use super::{
     honeypot,
@@ -21,6 +26,25 @@ const MAX_PASTE_LINKS: usize = 3;
 // Discord's default upload limit is 10 MiB. Leave room for the rest of the message.
 const MAX_PRETTY_DUMP_BYTES: usize = 8 * 1024 * 1024;
 
+/// All pastes and screenshots from one message share the same response history.
+#[derive(Default)]
+struct MessageChecks {
+    latest_release: Option<LatestRelease>,
+    sent: Vec<&'static TextCheck>,
+}
+
+impl MessageChecks {
+    fn should_reply(&self, check: &TextCheck, text: &str) -> bool {
+        text.contains(check.needle)
+            && !self.sent.iter().any(|previous| {
+                previous.title == check.title
+                    && previous.content == check.content
+                    && previous.tips == check.tips
+                    && previous.link == check.link
+            })
+    }
+}
+
 pub async fn handle(
     ctx: &serenity::Context,
     data: &AppState,
@@ -32,12 +56,16 @@ pub async fn handle(
         None
     };
 
+    let mut checks = MessageChecks {
+        latest_release,
+        ..MessageChecks::default()
+    };
     for found in paste::find_all(message, data)
         .into_iter()
         .take(MAX_PASTE_LINKS)
     {
         // One failed paste must not hide the analysis of the others.
-        if let Err(error) = handle_paste(ctx, data, message, found, latest_release.as_ref()).await {
+        if let Err(error) = handle_paste(ctx, data, message, found, &mut checks).await {
             tracing::error!(
                 error = %format_args!("{error:#}"),
                 bot = data.bot.id,
@@ -46,7 +74,7 @@ pub async fn handle(
             );
         }
     }
-    handle_images(ctx, data, message, latest_release.as_ref()).await
+    handle_images(ctx, data, message, &mut checks).await
 }
 
 async fn handle_paste(
@@ -54,7 +82,7 @@ async fn handle_paste(
     data: &AppState,
     message: &serenity::Message,
     found: PasteLink,
-    latest_release: Option<&LatestRelease>,
+    checks: &mut MessageChecks,
 ) -> Result<()> {
     tracing::info!(url = %found.raw_url, "fetching paste");
     let response = data
@@ -95,7 +123,7 @@ async fn handle_paste(
         message,
         &text,
         &format!("{} | Sent by {}", found.original_url, message.author.name),
-        latest_release,
+        checks,
     )
     .await
 }
@@ -114,7 +142,7 @@ async fn handle_images(
     ctx: &serenity::Context,
     data: &AppState,
     message: &serenity::Message,
-    latest_release: Option<&LatestRelease>,
+    checks: &mut MessageChecks,
 ) -> Result<()> {
     let attachments = message.attachments.iter().filter(|attachment| {
         attachment
@@ -164,7 +192,7 @@ async fn handle_images(
             message,
             &recognized_texts.join("\n"),
             &format!("Sent by {}", message.author.name),
-            latest_release,
+            checks,
         )
         .await?;
     }
@@ -297,25 +325,14 @@ async fn respond_to_text(
     message: &serenity::Message,
     text: &str,
     footer: &str,
-    latest_release: Option<&LatestRelease>,
+    checks: &mut MessageChecks,
 ) -> Result<()> {
     for check in data.bot.checks.text_checks {
-        if !text.contains(check.needle) {
+        if !checks.should_reply(check, text) {
             continue;
         }
 
-        let mut embed = serenity::CreateEmbed::new()
-            .title(check.title)
-            .description(check.content)
-            .colour(data.bot.accent_color)
-            .footer(serenity::CreateEmbedFooter::new(footer))
-            .field("Caused By", format!("```{}```", check.needle), false);
-        for (index, tip) in check.tips.iter().enumerate() {
-            embed = embed.field(format!("Tip #{}", index.saturating_add(1)), *tip, false);
-        }
-        if let Some(link) = check.link {
-            embed = embed.field("Read More", link, false);
-        }
+        let embed = text_reply(check, footer).colour(data.bot.accent_color);
         // One failed reply must not hide the remaining matches.
         if let Err(error) = reply(ctx, message, serenity::CreateMessage::new().embed(embed)).await {
             tracing::warn!(
@@ -324,13 +341,36 @@ async fn respond_to_text(
                 needle = check.needle,
                 "failed to send a text check reply"
             );
+        } else {
+            checks.sent.push(check);
         }
     }
 
     if let Some(analyzer) = data.bot.checks.dump_analyzer {
-        analyze_dump(ctx, message, analyzer, text, footer, latest_release).await?;
+        analyze_dump(
+            ctx,
+            message,
+            analyzer,
+            text,
+            footer,
+            checks.latest_release.as_ref(),
+        )
+        .await?;
     }
     Ok(())
+}
+
+fn text_reply(check: &TextCheck, footer: &str) -> serenity::CreateEmbed {
+    let embed = serenity::CreateEmbed::new()
+        .title(check.title)
+        .description(check.content)
+        .fields(check.fields().map(|(name, value)| (name, value, false)));
+    let footer: String = footer.chars().take(check.footer_limit()).collect();
+    if footer.is_empty() {
+        embed
+    } else {
+        embed.footer(serenity::CreateEmbedFooter::new(footer))
+    }
 }
 
 async fn analyze_dump(
@@ -443,14 +483,106 @@ async fn reply(
 
 #[cfg(test)]
 mod tests {
-    use anyhow::{Result, ensure};
+    use crate::{bots, config::TextCheck};
+    use anyhow::{Context as _, Result, ensure};
 
     use reqwest::StatusCode;
 
     use super::{
-        contains_prohibited_ocr_content, is_invalid_paste_status, normalize_ocr_moderation_text,
-        pretty_print_json,
+        MessageChecks, contains_prohibited_ocr_content, is_invalid_paste_status,
+        normalize_ocr_moderation_text, pretty_print_json, text_reply,
     };
+
+    #[test]
+    fn groups_log_variants_across_attachments_only_after_a_reply() -> Result<()> {
+        let bot = bots::ALL
+            .iter()
+            .find(|bot| bot.id == "jarvis")
+            .context("missing Jarvis")?;
+        let mut history = MessageChecks::default();
+        let mut answers = |text| {
+            let mut replies = Vec::new();
+            for check in bot.checks.text_checks {
+                if history.should_reply(check, text) {
+                    replies.push(check.needle);
+                    history.sent.push(check);
+                }
+            }
+            replies
+        };
+        ensure!(answers("unknown error").is_empty());
+        ensure!(answers("Invalid auth type\nServer does not support auth type").len() == 1);
+        ensure!(answers("Server requested Java online").is_empty());
+        ensure!(
+            answers("Invalid auth type\nUnsupportedClassVersionError")
+                == ["UnsupportedClassVersionError"]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn preserves_separate_advice_and_allows_a_retry_on_a_failed_reply() {
+        static FIRST: TextCheck = TextCheck {
+            needle: "failed",
+            title: "Check setup",
+            content: "Try again",
+            tips: &[],
+            link: None,
+        };
+        let mut history = MessageChecks::default();
+        assert!(history.should_reply(&FIRST, "failed"));
+        // A failed send leaves the next attachment eligible.
+        assert!(history.should_reply(&FIRST, "failed again"));
+        history.sent.push(&FIRST);
+        assert!(!history.should_reply(&FIRST, "failed"));
+        assert!(history.should_reply(
+            &TextCheck {
+                tips: &["Check disk space"],
+                ..FIRST
+            },
+            "failed"
+        ));
+        assert!(history.should_reply(
+            &TextCheck {
+                link: Some("https://example.com/help"),
+                ..FIRST
+            },
+            "failed"
+        ));
+        assert!(MessageChecks::default().should_reply(&FIRST, "failed"));
+    }
+
+    #[test]
+    fn accounts_for_the_labels_and_dynamic_footer_in_a_rendered_reply() -> Result<()> {
+        let check = TextCheck {
+            needle: "failed",
+            title: "Storage",
+            content: Box::leak("x".repeat(4_000).into_boxed_str()),
+            tips: &["Restart the app"],
+            link: Some("https://example.com/help"),
+        };
+        let reply = serde_json::to_value(text_reply(&check, &"é".repeat(10_000)))?;
+        let fields = reply
+            .get("fields")
+            .and_then(serde_json::Value::as_array)
+            .context("missing fields")?;
+        ensure!(fields.len() == 3);
+        let chars = |field: &serde_json::Value, key| {
+            field
+                .get(key)
+                .and_then(serde_json::Value::as_str)
+                .map_or(0, |value| value.chars().count())
+        };
+        let mut total = chars(&reply, "title").saturating_add(chars(&reply, "description"));
+        for field in fields {
+            total = total
+                .saturating_add(chars(field, "name"))
+                .saturating_add(chars(field, "value"));
+        }
+        let footer = reply.get("footer").context("missing footer")?;
+        ensure!(total.saturating_add(chars(footer, "text")) == 6_000);
+        Ok(())
+    }
 
     #[test]
     fn reports_only_link_errors_as_invalid_pastes() -> Result<()> {

@@ -194,6 +194,17 @@ mod tests {
     }
 
     #[test]
+    fn rejects_blank_or_repeated_log_patterns() -> Result<()> {
+        let mut bot = super::steward::BOT;
+        let check = *bot.checks.text_checks.first().context("missing check")?;
+        for needle in ["", "  \t", check.needle] {
+            bot.checks.text_checks = Box::leak(Box::new([check, TextCheck { needle, ..check }]));
+            ensure!(bot.validate().is_err(), "accepted {needle:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn rejects_text_checks_that_break_embed_limits() -> Result<()> {
         let base = **ALL.first().context("no bots are defined")?;
         let check = TextCheck {
@@ -209,6 +220,13 @@ mod tests {
             bot
         };
         with_check(check).validate()?;
+
+        let tip: &'static str = Box::leak("x".repeat(1_000).into_boxed_str());
+        let tips = Box::leak(Box::new([tip; 6]));
+        ensure!(
+            with_check(TextCheck { tips, ..check }).validate().is_err(),
+            "six valid fields plus labels exceed the total character limit"
+        );
 
         // One character over Discord's 1,024-character field value limit.
         let tip: &'static str = Box::leak("x".repeat(1_025).into_boxed_str());

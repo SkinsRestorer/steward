@@ -33,6 +33,47 @@ fn with_responses(base: &BotDefinition, responses: Vec<StaticCommand>) -> BotDef
 // Bot definitions
 
 #[test]
+fn each_support_forum_routes_to_its_own_guides_and_escalation() -> Result<()> {
+    for (id, host, tier) in [
+        ("steward", "skinsrestorer.net", "skinsrestorer"),
+        ("jarvis", "soulfiremc.com", "alexprogrammerde"),
+    ] {
+        let definition = bot(id)?;
+        let starter = definition.thread_starter.context("missing support forum")?;
+        let support = definition
+            .commands
+            .support_context
+            .url
+            .context("missing escalation URL")?;
+        ensure!(
+            definition.guild_ids.iter().any(|guild| {
+                starter
+                    .forum_ids
+                    .iter()
+                    .any(|forum| support == format!("https://discord.com/channels/{guild}/{forum}"))
+            }),
+            "{id} directs questions to an unrelated forum"
+        );
+        ensure!(starter.docs_url == format!("https://{host}/docs"));
+        ensure!(starter.pricing_url == format!("https://{host}/pricing"));
+        ensure!(starter.priority_support_url == format!("https://ko-fi.com/{tier}/tiers"));
+        for link in definition
+            .checks
+            .text_checks
+            .iter()
+            .filter_map(|check| check.link)
+        {
+            let url = reqwest::Url::parse(link)?;
+            ensure!(
+                url.scheme() == "https" && url.host_str() == Some(host),
+                "{id} sent {link}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn every_bot_has_distinct_identity_and_credentials() -> Result<()> {
     let mut ids = HashSet::new();
     let mut tokens = HashSet::new();

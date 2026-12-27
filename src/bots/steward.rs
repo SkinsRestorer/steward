@@ -205,7 +205,7 @@ const COMMANDS: &[StaticCommand] = &[
         group: "Troubleshooting",
         description: "Skins missing in TLauncher",
         title: "TLauncher skin issues",
-        body: "TLauncher is malware, and its skin system overrides SkinsRestorer skins. Disable the TLauncher skin system or use a supported launcher. Follow the guide below.",
+        body: "A launcher's skin system can override the server's choice. Compare the same player on an unmodified Java client before changing the server settings.",
         url: Some("https://skinsrestorer.net/docs/troubleshooting/launcher-issues"),
         fields: &[],
     },
@@ -305,22 +305,22 @@ const COMMANDS: &[StaticCommand] = &[
     StaticCommand {
         name: "send-logs",
         group: "Ask for details",
-        description: "Ask for the full server log",
-        title: "Share the full server log",
-        body: "Upload the complete server log to https://mclo.gs/ and send the returned link.",
-        url: None,
+        description: "Ask for the relevant server log",
+        title: "Share the first error and its context",
+        body: "Include the platform, Minecraft and SkinsRestorer versions, the step that failed and any relevant startup warnings.",
+        url: Some("https://skinsrestorer.net/docs/troubleshooting/debugging"),
         fields: &[
             CommandField {
                 name: "Log location",
                 value: "Copy the log from the server console or from `./logs/latest.log`.",
             },
             CommandField {
-                name: "Why the full log matters",
-                value: "The full log shows the events before and after an error. This context helps us find the cause.",
+                name: "What to include",
+                value: "Keep the first error, its stack trace and the lines immediately before it. Tell us where you ran the command.",
             },
             CommandField {
-                name: "Protect player IP addresses",
-                value: "https://mclo.gs/ hides player IP addresses. If you use another service, remove all IP addresses before you share the log.",
+                name: "Before sharing",
+                value: "Remove passwords, tokens, private addresses and player details. Review the excerpt before uploading it.",
             },
         ],
     },
@@ -426,17 +426,17 @@ const TEXT_CHECKS: &[TextCheck] = &[
         tips: &[
             "Install a SkinsRestorer update that supports this Minecraft version. If no update exists, wait for a compatible release.",
         ],
-        link: None,
+        link: Some("https://skinsrestorer.net/docs/installation/requirements"),
     },
     TextCheck {
         needle: "This plugin is running in PROXY mode!",
         title: "SkinsRestorer runs in proxy mode",
-        content: "This server runs SkinsRestorer in proxy mode. In proxy mode, the server only offers `/sr status` and `/sr dump`, and the proxy handles `/skin`. This is correct only if you run your own BungeeCord or Velocity proxy with SkinsRestorer installed.",
+        content: "In proxy mode the backend provides `/sr status` and `/sr dump`. The proxy handles `/skin`.",
         tips: &[
-            "Hosts such as Minehut and Minefort run their own proxy, which turns proxy mode on by mistake. If you do not run your own proxy, set `server.proxyMode.detection: DISABLED` in `config.yml` and restart.",
-            "If you run your own proxy, install SkinsRestorer on the proxy too.",
+            "Your host may provide a proxy even if you run only one server. Ask where SkinsRestorer manages skins before changing the configuration.",
+            "If the proxy manages skins, keep proxy mode on. Use standalone mode only if this server should manage its own skins.",
         ],
-        link: Some("https://skinsrestorer.net/docs/troubleshooting/proxy-mode"),
+        link: Some("https://skinsrestorer.net/docs/troubleshooting/proxy-mode#hosted-server"),
     },
     TextCheck {
         needle: "does likely not have SkinsRestorer installed",
@@ -452,7 +452,7 @@ const TEXT_CHECKS: &[TextCheck] = &[
         title: "SkinsRestorer versions do not match",
         content: "The proxy and a backend server run different SkinsRestorer versions.",
         tips: &[
-            "Update SkinsRestorer to the latest version on the proxy and on every backend server.",
+            "Choose a release compatible with the Minecraft versions and loaders on the network. Check the proxy and every backend.",
         ],
         link: Some("https://skinsrestorer.net/docs/reference/network"),
     },
@@ -468,9 +468,9 @@ const TEXT_CHECKS: &[TextCheck] = &[
     TextCheck {
         needle: "Failed to get UUID for player",
         title: "Skin lookup failed",
-        content: "SkinsRestorer could not reach the skin services to look up the player.",
+        content: "The player lookup failed. Check whether it affects one name or several.",
         tips: &[
-            "Run `/sr status` to see which services are reachable.",
+            "Check the spelling and try a second known name. If both fail, use `/sr status` to check the services.",
             "If no service is reachable, check that the server can make outgoing HTTPS connections. If only some fail, the services may be down for a short time. Try again later.",
         ],
         link: Some("https://skinsrestorer.net/docs/troubleshooting/firewall"),
@@ -583,7 +583,7 @@ pub static BOT: BotDefinition = BotDefinition {
     thread_starter: Some(ThreadStarterConfig {
         forum_ids: &[serenity::ChannelId::new(1_058_044_481_246_605_383)],
         support_title: "Need quick SkinsRestorer help?",
-        support_description: "Describe the problem in this post. Include your setup, logs, and the output of `/sr dump`. The documentation covers installation, configuration, and troubleshooting.",
+        support_description: "Tell us which step failed, your Minecraft and SkinsRestorer versions and where you installed the plugin or mod. Remove private details before sharing an error or diagnostic report.",
         docs_url: "https://skinsrestorer.net/docs",
         priority_note: "-# Need private help? **Priority Support** costs 5 EUR per month.",
         pricing_url: "https://skinsrestorer.net/pricing",
