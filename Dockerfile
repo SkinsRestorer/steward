@@ -1,4 +1,4 @@
-FROM docker.io/library/rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e AS build
+FROM docker.io/library/rust:1.101.0-slim-trixie@sha256:dd77d35fe86fff5409f650e7af7a216f5d9aa7b13ce1f28d2c964335b6aacb4c AS build
 # The Discord gateway uses native TLS, which links against OpenSSL.
 RUN apt-get update && apt-get install -y --no-install-recommends libssl-dev pkg-config
 WORKDIR /app
