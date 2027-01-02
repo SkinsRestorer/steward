@@ -43,9 +43,9 @@ dependencies = [
 
 [[package]]
 name = "anyhow"
-version = "1.0.105"
+version = "1.0.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
+checksum = "a5b13bfb3f64e9155c470b8d0b16e1dd2d18bb800d6733af3e0eb9815c32edc2"
 
 [[package]]
 name = "arrayvec"
@@ -1207,7 +1207,7 @@ dependencies = [
  "jni-sys",
  "log",
  "simd_cesu8",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
  "walkdir",
  "windows-link 0.2.1",
 ]
@@ -1446,16 +1446,16 @@ dependencies = [
 
 [[package]]
 name = "ocrs"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b9bb55cfe654ffee0f47641ae839dd4ba3117f47d5240378607af7cce2113fe"
+checksum = "be5bc13c7374284e328adf0bdbaec308526079b1bc13136b0acb9f472863ec53"
 dependencies = [
  "rayon",
  "rten",
  "rten-imageproc",
  "rten-sequence",
  "rten-tensor",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
  "wasm-bindgen",
 ]
 
@@ -1710,7 +1710,7 @@ dependencies = [
  "rustc-hash",
  "rustls",
  "socket2",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
  "tokio",
  "tracing",
  "web-time",
@@ -1733,7 +1733,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "slab",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
  "tinyvec",
  "tracing",
  "web-time",
@@ -1949,9 +1949,9 @@ dependencies = [
 
 [[package]]
 name = "rig-agent"
-version = "0.47.2"
+version = "0.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b1af1684614ecfe430d26b141f9bba58d5e8bd0938e3f6781b29d61b1b694d8"
+checksum = "ea911160871bb7c0582e1f164a795376c8182e8c62ac7e335c414526822a097d"
 dependencies = [
  "async-stream",
  "futures",
@@ -1962,18 +1962,17 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
  "tracing",
  "tracing-futures",
 ]
 
 [[package]]
 name = "rig-core"
-version = "0.47.2"
+version = "0.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "434e14d890ae867be160e9fcd1452f888f27c730df43594af13f825c1eda86e9"
+checksum = "1303d0c814d33d2c38dd8e8594a0b07e6ee5a28ab6377ba4ba8b35117d2bea79"
 dependencies = [
- "async-stream",
  "base64 0.23.1",
  "bytes",
  "fastrand",
@@ -1991,7 +1990,7 @@ dependencies = [
  "serde_json",
  "serde_path_to_error",
  "sha2",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
  "tracing",
  "tracing-subscriber",
  "url",
@@ -2001,46 +2000,47 @@ dependencies = [
 
 [[package]]
 name = "rig-http"
-version = "0.47.2"
+version = "0.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d10b99f1b145617c76292507290ac44dd719c41dae0b0fe765157da5c07ec58"
+checksum = "1819fb709e8adbd27eaf3799f8e1a1a7d1c0f38971bb9dd96ba935210fd120ac"
 dependencies = [
  "bytes",
  "futures",
  "futures-timer",
  "http",
+ "memchr",
  "mime",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
  "tokio",
  "url",
 ]
 
 [[package]]
 name = "rig-memory"
-version = "0.47.2"
+version = "0.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fc67ce4d91d7fd947fc4bb4f81ea9d0ca5161cc93451c598d256913746a9173"
+checksum = "77adca3a8c0875f04f7cb8f2bd9c530383d008bf984c1fc5edb3e52f089159a3"
 dependencies = [
  "base64 0.23.1",
  "memchr",
  "rig-core",
  "serde",
  "serde_json",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
 name = "rig-reqwest"
-version = "0.47.2"
+version = "0.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "696257bfd164df114a08bb023be5702a40afbd84d7bf22acfd9901e53855f503"
+checksum = "ffcb3c6477e639f5324caa94ffe8e4694db6bfe9dacbc6ea27b9dea30be5c63a"
 dependencies = [
  "bytes",
  "futures",
  "http",
  "reqwest",
  "rig-http",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
  "url",
 ]
 
@@ -2666,7 +2666,7 @@ dependencies = [
  "serde-transcode",
  "serde_json",
  "serenity",
- "thiserror 2.0.28",
+ "thiserror 2.0.32",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -2758,11 +2758,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.28"
+version = "2.0.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4dc5c747d4823c24c0773989248e657999da4f3e6eba09d54d797c5f3f74dced"
+checksum = "9e8694ddce8283bcba300341399ee0ec1700ca7765170f9b03f85e5ec829a35c"
 dependencies = [
- "thiserror-impl 2.0.28",
+ "thiserror-impl 2.0.32",
 ]
 
 [[package]]
@@ -2778,9 +2778,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.28"
+version = "2.0.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "285a655135c72c8fd80c76908cedb9aeff76faef0b3dc113efee16578a50aa0d"
+checksum = "dfb610aeb9fc84e5366be6490386efb0ea1525a3a194ddb143c6b2bfe6478a79"
 dependencies = [
  "proc-macro2",
  "quote",
